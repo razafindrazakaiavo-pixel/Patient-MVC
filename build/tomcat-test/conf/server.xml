@@ -1,0 +1,1 @@
+<Server port="-1"><Service name="Catalina"><Connector port="18081" address="127.0.0.1" protocol="HTTP/1.1"/><Engine name="Catalina" defaultHost="localhost"><Host name="localhost" appBase="webapps" autoDeploy="true" unpackWARs="true"/></Engine></Service></Server>
