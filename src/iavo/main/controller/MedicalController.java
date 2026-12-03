@@ -4,9 +4,9 @@ import iavo.main.model.Patient;
 import iavo.main.model.User;
 import iavo.main.service.PatientService;
 import iavo.main.service.UserService;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpServletResponse;
-import jakarta.servlet.http.HttpSession;
+import src.MyRequest;
+import src.MyResponse;
+import src.MySession;
 import java.time.DateTimeException;
 import java.sql.SQLException;
 
@@ -23,54 +23,54 @@ public class MedicalController {
     private final PatientService patients = new PatientService();
     private final UserService users = new UserService();
 
-    private ModelAndView view(String name, HttpServletRequest request) {
-        HttpSession session = request.getSession(true);
-        if (session.getAttribute("csrf") == null) {
-            session.setAttribute("csrf", UUID.randomUUID().toString());
+    private ModelAndView view(String name, MyRequest request) {
+        MySession session = request.getSession();
+        if (session.get("csrf") == null) {
+            session.set("csrf", UUID.randomUUID().toString());
         }
         return new ModelAndView(name);
     }
 
-    private User user(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
-        return session == null ? null : (User) session.getAttribute("user");
+    private User user(MyRequest request) {
+        MySession session = request.getSession();
+        return session == null ? null : (User) session.get("user");
     }
 
-    private boolean doctor(HttpServletRequest request) {
+    private boolean doctor(MyRequest request) {
         User currentUser = user(request);
         return currentUser != null && "MEDECIN".equals(currentUser.role);
     }
 
-    private boolean validCsrf(HttpServletRequest request) {
-        HttpSession session = request.getSession(false);
+    private boolean validCsrf(MyRequest request) {
+        MySession session = request.getSession();
         String token = request.getParameter("csrf");
-        return session != null && token != null && token.equals(session.getAttribute("csrf"));
+        return session != null && token != null && token.equals(session.get("csrf"));
     }
 
-    private ModelAndView invalidSession(HttpServletRequest request, HttpServletResponse response) {
-        response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+    private ModelAndView invalidSession(MyRequest request, MyResponse response) {
+        response.setStatus(403);
         return view("authentification/connexion", request)
                 .addAttribute("erreur", "Votre session a expiré ou le formulaire n'est plus valide. Veuillez vous reconnecter.");
     }
 
-    private ModelAndView error(HttpServletRequest request, HttpServletResponse response,
+    private ModelAndView error(MyRequest request, MyResponse response,
                                int status, String message) {
         response.setStatus(status);
         return view("commun/message", request).addAttribute("message", message);
     }
 
     @GetMapping("/accueil")
-    public ModelAndView accueil(HttpServletRequest request) {
+    public ModelAndView accueil(MyRequest request) {
         return view("commun/accueil", request);
     }
 
     @GetMapping("/connexion")
-    public ModelAndView connexion(HttpServletRequest request) {
+    public ModelAndView connexion(MyRequest request) {
         return view("authentification/connexion", request);
     }
 
     @PostMapping("/connexion")
-    public ModelAndView login(HttpServletRequest request, HttpServletResponse response) throws Exception {
+    public ModelAndView login(MyRequest request, MyResponse response) throws Exception {
         if (!validCsrf(request)) {
             return invalidSession(request, response);
         }
@@ -78,7 +78,7 @@ public class MedicalController {
         try {
             currentUser = users.login(request.getParameter("login"), request.getParameter("password"));
         } catch (SQLException e) {
-            response.setStatus(HttpServletResponse.SC_SERVICE_UNAVAILABLE);
+            response.setStatus(503);
             return view("authentification/connexion", request)
                     .addAttribute("erreur", "La base MariaDB est inaccessible. Démarrez MySQL dans XAMPP, puis réessayez.");
         }
@@ -87,14 +87,14 @@ public class MedicalController {
         }
 
         request.getSession().invalidate();
-        HttpSession session = request.getSession(true);
-        session.setAttribute("user", currentUser);
-        session.setAttribute("csrf", UUID.randomUUID().toString());
+        MySession session = request.getSession();
+        session.set("user", currentUser);
+        session.set("csrf", UUID.randomUUID().toString());
         return tableau(request);
     }
 
     @PostMapping("/deconnexion")
-    public ModelAndView logout(HttpServletRequest request, HttpServletResponse response) {
+    public ModelAndView logout(MyRequest request, MyResponse response) {
         if (!validCsrf(request)) {
             return invalidSession(request, response);
         }
@@ -103,7 +103,7 @@ public class MedicalController {
     }
 
     @GetMapping("/tableau")
-    public ModelAndView tableau(HttpServletRequest request) throws Exception {
+    public ModelAndView tableau(MyRequest request) throws Exception {
         User currentUser = user(request);
         if (currentUser == null) {
             return view("authentification/connexion", request);
@@ -115,7 +115,7 @@ public class MedicalController {
     }
 
     @GetMapping("/patient/nouveau")
-    public ModelAndView nouveau(HttpServletRequest request, HttpServletResponse response) {
+    public ModelAndView nouveau(MyRequest request, MyResponse response) {
         if (!doctor(request)) {
             return error(request, response, 403, "Acces reserve au medecin.");
         }
@@ -123,7 +123,7 @@ public class MedicalController {
     }
 
     @GetMapping("/patient/modifier")
-    public ModelAndView modifier(HttpServletRequest request, HttpServletResponse response) throws Exception {
+    public ModelAndView modifier(MyRequest request, MyResponse response) throws Exception {
         if (!doctor(request)) {
             return error(request, response, 403, "Acces reserve au medecin.");
         }
@@ -135,7 +135,7 @@ public class MedicalController {
     }
 
     @PostMapping("/patient/enregistrer")
-    public ModelAndView enregistrer(HttpServletRequest request, HttpServletResponse response) throws Exception {
+    public ModelAndView enregistrer(MyRequest request, MyResponse response) throws Exception {
         if (!doctor(request)) {
             return error(request, response, 403, "Acces reserve au medecin.");
         }
@@ -164,7 +164,7 @@ public class MedicalController {
     }
 
     @PostMapping("/patient/supprimer")
-    public ModelAndView supprimer(HttpServletRequest request, HttpServletResponse response) throws Exception {
+    public ModelAndView supprimer(MyRequest request, MyResponse response) throws Exception {
         if (!doctor(request)) {
             return error(request, response, 403, "Acces reserve au medecin.");
         }
@@ -179,7 +179,7 @@ public class MedicalController {
         return tableau(request);
     }
 
-    private String value(HttpServletRequest request, String name) {
+    private String value(MyRequest request, String name) {
         String value = request.getParameter(name);
         return value == null ? "" : value.trim();
     }
